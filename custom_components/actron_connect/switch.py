@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api import ActronAuthError, ActronConnectionError
 from .const import CONF_ZONE_COUNT, DOMAIN, MAX_ZONES
 from .coordinator import ActronDataUpdateCoordinator
 from .entity import ActronCoordinatorEntity
@@ -29,6 +33,15 @@ async def async_setup_entry(
     except (TypeError, ValueError):
         zone_count = MAX_ZONES
     zone_count = max(1, min(MAX_ZONES, zone_count))
+
+    # Remove stale switch entities from the registry if zone_count was lowered in Options
+    ent_reg = er.async_get(hass)
+    for reg_entry in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+        if reg_entry.domain != "switch":
+            continue
+        match = re.search(r"_zone_(\d+)$", reg_entry.unique_id or "")
+        if match and int(match.group(1)) > zone_count:
+            ent_reg.async_remove(reg_entry.entity_id)
 
     entities = [ActronZoneSwitch(coordinator, idx, entry) for idx in range(zone_count)]
     async_add_entities(entities)
@@ -99,10 +112,15 @@ class ActronZoneSwitch(ActronCoordinatorEntity, SwitchEntity):
             return None
         return bool(zones[self._idx])
 
-    async def async_turn_on(self, **kwargs):
-        await self.coordinator.api.set_zone_enabled(self._idx, True)
+    async def _async_set_zone(self, enabled: bool) -> None:
+        try:
+            await self.coordinator.api.set_zone_enabled(self._idx, enabled)
+        except (ActronConnectionError, ActronAuthError) as err:
+            raise HomeAssistantError(f"Actron zone update failed: {err}") from err
         await self.coordinator.async_refresh_after_write()
 
+    async def async_turn_on(self, **kwargs):
+        await self._async_set_zone(True)
+
     async def async_turn_off(self, **kwargs):
-        await self.coordinator.api.set_zone_enabled(self._idx, False)
-        await self.coordinator.async_refresh_after_write()
+        await self._async_set_zone(False)

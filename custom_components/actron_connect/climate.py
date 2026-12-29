@@ -8,12 +8,16 @@ from homeassistant.components.climate import ClimateEntity
 from homeassistant.components.climate.const import (
     ATTR_HVAC_MODE,
     ClimateEntityFeature,
+    HVACAction,
     HVACMode,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from .api import ActronAuthError, ActronConnectionError
 
 from .const import DOMAIN, FAN_TO_INT, HVAC_TO_MODE, INT_TO_FAN, MODE_TO_HVAC
 from .coordinator import ActronDataUpdateCoordinator
@@ -127,6 +131,26 @@ class ActronClimateEntity(ActronCoordinatorEntity, ClimateEntity):
         }.get(mode, HVACMode.AUTO)
 
     @property
+    def hvac_action(self) -> HVACAction:
+        current_mode = self.hvac_mode
+        if current_mode == HVACMode.OFF:
+            return HVACAction.OFF
+
+        comp = self._state.get("compressorActivity")
+        try:
+            comp_int = int(comp) if comp is not None else 2
+        except (TypeError, ValueError):
+            comp_int = 2
+
+        if comp_int == 0:
+            return HVACAction.HEATING
+        if comp_int == 1:
+            return HVACAction.COOLING
+        if current_mode == HVACMode.FAN_ONLY:
+            return HVACAction.FAN
+        return HVACAction.IDLE
+
+    @property
     def extra_state_attributes(self) -> dict[str, Any]:
         data = self.coordinator.data or {}
         state = self._state
@@ -147,6 +171,13 @@ class ActronClimateEntity(ActronCoordinatorEntity, ClimateEntity):
             attrs["local_host"] = self.coordinator.api.local_host
         return attrs
 
+    async def _async_apply_settings(self, **kwargs: Any) -> None:
+        try:
+            await self.coordinator.api.set_aircon_settings(**kwargs)
+        except (ActronConnectionError, ActronAuthError) as err:
+            raise HomeAssistantError(f"Actron Connect command failed: {err}") from err
+        await self.coordinator.async_refresh_after_write()
+
     async def async_set_temperature(self, **kwargs):
         temperature = kwargs.get(ATTR_TEMPERATURE)
         hvac_mode = kwargs.get(ATTR_HVAC_MODE)
@@ -162,30 +193,25 @@ class ActronClimateEntity(ActronCoordinatorEntity, ClimateEntity):
                 am_on = True
                 mode = HVAC_TO_MODE[_HVAC_ENUM_TO_KEY.get(hvac_mode, "auto")]
 
-        await self.coordinator.api.set_aircon_settings(
+        await self._async_apply_settings(
             am_on=am_on,
             temp_target=float(temperature) if temperature is not None else None,
             mode=mode,
         )
-        await self.coordinator.async_refresh_after_write()
 
     async def async_set_fan_mode(self, fan_mode: str):
         fan_speed = FAN_TO_INT.get(fan_mode, 0)
-        await self.coordinator.api.set_aircon_settings(fan_speed=fan_speed)
-        await self.coordinator.async_refresh_after_write()
+        await self._async_apply_settings(fan_speed=fan_speed)
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode):
         if hvac_mode == HVACMode.OFF:
-            await self.coordinator.api.set_aircon_settings(am_on=False)
+            await self._async_apply_settings(am_on=False)
         else:
             mode_key = _HVAC_ENUM_TO_KEY.get(hvac_mode, "auto")
-            await self.coordinator.api.set_aircon_settings(am_on=True, mode=HVAC_TO_MODE[mode_key])
-        await self.coordinator.async_refresh_after_write()
+            await self._async_apply_settings(am_on=True, mode=HVAC_TO_MODE[mode_key])
 
     async def async_turn_on(self):
-        await self.coordinator.api.set_aircon_settings(am_on=True)
-        await self.coordinator.async_refresh_after_write()
+        await self._async_apply_settings(am_on=True)
 
     async def async_turn_off(self):
-        await self.coordinator.api.set_aircon_settings(am_on=False)
-        await self.coordinator.async_refresh_after_write()
+        await self._async_apply_settings(am_on=False)

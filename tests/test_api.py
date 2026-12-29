@@ -11,6 +11,7 @@ from custom_components.actron_connect.api import (
     ActronConnectionError,
     normalize_host,
     parse_zone_names,
+    redact_sensitive,
 )
 
 
@@ -67,10 +68,26 @@ class _FakeSession:
 class TestActronApiLocal(unittest.IsolatedAsyncioTestCase):
     def test_helpers(self) -> None:
         self.assertEqual(normalize_host("http://192.168.1.50/"), "192.168.1.50")
-        self.assertEqual(normalize_host("HTTPS://actron.local/"), "actron.local")
+        self.assertEqual(normalize_host("http://192.168.1.50/6.json"), "192.168.1.50")
+        self.assertEqual(normalize_host("192.168.1.50/identify.json?foo=1"), "192.168.1.50")
+        self.assertEqual(normalize_host("HTTPS://actron.local:8080/6.json"), "actron.local:8080")
+        self.assertEqual(normalize_host("bad host with spaces"), "")
         self.assertEqual(parse_zone_names("Living, Bedrooms, , Kitchen"), ["Living", "Bedrooms", "Kitchen"])
         self.assertEqual(parse_zone_names(["Zone A", " Zone B "]), ["Zone A", "Zone B"])
         self.assertEqual(parse_zone_names(None), [])
+
+        redacted = redact_sensitive(
+            {
+                "status": 401,
+                "value": {"userAccessToken": "secret-token", "nested": [{"Passphrase": "wifi-pw"}]},
+                "ApiToken": "abc",
+                "safe": "visible",
+            }
+        )
+        self.assertEqual(redacted["value"]["userAccessToken"], "***REDACTED***")
+        self.assertEqual(redacted["value"]["nested"][0]["Passphrase"], "***REDACTED***")
+        self.assertEqual(redacted["ApiToken"], "***REDACTED***")
+        self.assertEqual(redacted["safe"], "visible")
 
     async def test_local_snapshot_and_rapid_settings_coalescing(self) -> None:
         session = _FakeSession()

@@ -12,10 +12,11 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME, CONF_PASSWORD, CONF_SCAN_INTERVAL, Platform
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers import aiohttp_client, discovery
 
-from .api import ActronApi, parse_zone_names
+from .api import ActronApi, ActronAuthError, ActronConnectionError, parse_zone_names, redact_sensitive
 from .const import (
     CONF_ADHOC_HOST,
     CONF_BASE_URL,
@@ -242,8 +243,13 @@ def _get_components(
     if entry_id:
         runtime = entries.get(entry_id)
         if runtime is None:
-            raise RuntimeError(f"Actron Connect config entry '{entry_id}' not found")
+            raise ServiceValidationError(f"Actron Connect config entry '{entry_id}' not found")
         return runtime.api, runtime.coordinator
+
+    if len(entries) > 1:
+        raise ServiceValidationError(
+            "Multiple Actron Connect units are configured; specify entry_id in the service call."
+        )
 
     if entries:
         runtime = next(iter(entries.values()))
@@ -256,13 +262,19 @@ def _get_components(
     api = store.get("api")
     coordinator = store.get("coordinator")
     if api is None or coordinator is None:
-        raise RuntimeError("Actron Connect integration is not initialized")
+        raise HomeAssistantError("Actron Connect integration is not initialized")
     return api, coordinator
 
 
 async def _async_register_services(hass: HomeAssistant) -> None:
     if hass.services.has_service(DOMAIN, SERVICE_REFRESH):
         return
+
+    async def _run_api_call(coro) -> Any:
+        try:
+            return await coro
+        except (ActronConnectionError, ActronAuthError) as err:
+            raise HomeAssistantError(f"Actron Connect action failed: {err}") from err
 
     async def handle_refresh(call: ServiceCall) -> None:
         _, coordinator = _get_components(hass, call.data.get("entry_id"))
@@ -271,25 +283,25 @@ async def _async_register_services(hass: HomeAssistant) -> None:
     async def handle_set_timer(call: ServiceCall) -> None:
         api, coordinator = _get_components(hass, call.data.get("entry_id"))
         minutes = int(call.data["minutes"])
-        await api.set_timer(minutes)
+        await _run_api_call(api.set_timer(minutes))
         await coordinator.async_refresh_after_write()
 
     async def handle_cancel_timer(call: ServiceCall) -> None:
         api, coordinator = _get_components(hass, call.data.get("entry_id"))
-        await api.cancel_timer()
+        await _run_api_call(api.cancel_timer())
         await coordinator.async_refresh_after_write()
 
     async def handle_rename_zone(call: ServiceCall) -> None:
         api, coordinator = _get_components(hass, call.data.get("entry_id"))
         zone_index = int(call.data["zone_index"])
         name = str(call.data["name"])
-        await api.rename_zone(zone_index, name)
+        await _run_api_call(api.rename_zone(zone_index, name))
         await coordinator.async_request_refresh()
 
     async def handle_set_zone_count(call: ServiceCall) -> None:
         api, coordinator = _get_components(hass, call.data.get("entry_id"))
         zone_count = int(call.data["zone_count"])
-        await api.set_zone_count(zone_count)
+        await _run_api_call(api.set_zone_count(zone_count))
         await coordinator.async_request_refresh()
 
     async def handle_raw_emit(call: ServiceCall) -> None:
@@ -301,29 +313,31 @@ async def _async_register_services(hass: HomeAssistant) -> None:
                 data = json.loads(data)
             except json.JSONDecodeError:
                 pass
-        await api.emit_guid(guid, data)
+        await _run_api_call(api.emit_guid(guid, data))
         await coordinator.async_refresh_after_write()
 
     async def handle_adhoc_identify(call: ServiceCall) -> None:
         api, _ = _get_components(hass, call.data.get("entry_id"))
         host = call.data.get("host")
-        result = await api.adhoc_identify(host=host)
-        _LOGGER.info("adhoc_identify result=%s", result)
+        result = await _run_api_call(api.adhoc_identify(host=host))
+        _LOGGER.info("adhoc_identify result=%s", redact_sensitive(result))
 
     async def handle_adhoc_scan_wifi(call: ServiceCall) -> None:
         api, _ = _get_components(hass, call.data.get("entry_id"))
         host = call.data.get("host")
-        result = await api.adhoc_scan_wifi(host=host)
-        _LOGGER.info("adhoc_scan_wifi result=%s", result)
+        result = await _run_api_call(api.adhoc_scan_wifi(host=host))
+        _LOGGER.info("adhoc_scan_wifi result=%s", redact_sensitive(result))
 
     async def handle_adhoc_configure_wifi(call: ServiceCall) -> None:
         api, _ = _get_components(hass, call.data.get("entry_id"))
-        await api.adhoc_configure_wifi(
-            ssid=str(call.data["ssid"]),
-            passphrase=str(call.data.get("passphrase", "")),
-            proxy_ip=str(call.data.get("proxy_ip", "0.0.0.0")),
-            proxy_port=int(call.data.get("proxy_port", 8080)),
-            host=call.data.get("host"),
+        await _run_api_call(
+            api.adhoc_configure_wifi(
+                ssid=str(call.data["ssid"]),
+                passphrase=str(call.data.get("passphrase", "")),
+                proxy_ip=str(call.data.get("proxy_ip", "0.0.0.0")),
+                proxy_port=int(call.data.get("proxy_port", 8080)),
+                host=call.data.get("host"),
+            )
         )
 
     hass.services.async_register(

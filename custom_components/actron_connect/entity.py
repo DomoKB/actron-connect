@@ -31,6 +31,11 @@ class ActronCoordinatorEntity(CoordinatorEntity[ActronDataUpdateCoordinator]):
             identifier = entry.unique_id or user.get("airconBlockId") or entry.entry_id
             sw_version = identity.get("Firmware") or identity.get("FirmwareVersion")
             serial_number = identity.get("BlockID") or identity.get("DeviceID") or user.get("airconBlockId")
+            config_url = (
+                f"http://{coordinator.api.local_host}/6.json"
+                if coordinator.api.is_local
+                else None
+            )
             self._attr_device_info = DeviceInfo(
                 identifiers={(DOMAIN, str(identifier))},
                 name=entry.title or DEFAULT_NAME,
@@ -38,6 +43,7 @@ class ActronCoordinatorEntity(CoordinatorEntity[ActronDataUpdateCoordinator]):
                 model="Actron Connect Wi-Fi Module",
                 sw_version=str(sw_version) if sw_version else None,
                 serial_number=str(serial_number) if serial_number else None,
+                configuration_url=config_url,
             )
 
     def _make_unique_id(self, suffix: str) -> str:

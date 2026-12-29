@@ -6,6 +6,8 @@ Local-first Home Assistant custom integration for **ActronAir** ducted air condi
 
 Control power, HVAC mode, target temperature, fan speed, up to 8 airflow zones, and start/stop timers **100% locally over your LAN** with no cloud account, no internet requirement, and sub-100ms polling — with optional legacy ActronAir Cloud fallback if needed.
 
+![Actron Aircon Dashboard](docs/dashboard.png)
+
 ## Supported Models & Hardware
 
 ### Supported (ActronConnect Wi-Fi Module)
@@ -43,7 +45,7 @@ If your browser returns JSON containing `isOn`, `setPoint`, `roomTemp_oC`, and `
 - **Zero UI Snap-Back** — serialized local requests with a short convergence overlay smoothly handle the Actron wall controller's ~4–6 second internal bus sync, so rapid changes (e.g., turning on Cool + changing setpoint, or toggling multiple zones back-to-back) never clobber each other.
 - **Full UI Setup & Options** — configure Local LAN or legacy Cloud directly in Home Assistant (**Settings → Devices & services → Add integration**), plus **Configure** and **Reconfigure** to edit host, poll interval, zone count, and custom zone names anytime.
 - **Entities Created**:
-  - `climate.<name>_main` — Power, HVAC modes (`off`, `auto`, `heat`, `cool`, `fan_only`), target temperature (`16–30°C`, `0.5°C` step), fan modes (`low`, `medium`, `high`), atomic `hvac_mode` + `temperature` support, plus diagnostic attributes (`control_mode`, `local_host`, `zones_open`, `zones_total`, `is_in_esp_mode`, `fan_continuous`, `error_code`).
+  - `climate.<name>_main` — Power, HVAC modes (`off`, `auto`, `heat`, `cool`, `fan_only`), live `hvac_action` (`cooling`, `heating`, `idle`, `fan`, `off` driven by real compressor activity), target temperature (`16–30°C`, `0.5°C` step), fan modes (`low`, `medium`, `high`), atomic `hvac_mode` + `temperature` support, plus diagnostic attributes (`control_mode`, `local_host`, `zones_open`, `zones_total`, `is_in_esp_mode`, `fan_continuous`, `error_code`).
   - `switch.<name>_zone_1..N` — Individual zone switches for your exact configured zone count (1–8), with `zone_number` and `zone_name` attributes for automatic dashboard discovery.
   - `sensor.<name>_room_temperature` — Indoor room temperature (`°C`, `temperature` device class, `measurement` state class).
   - `sensor.<name>_compressor_activity` — Live compressor state (`heating`, `cooling`, `off`).

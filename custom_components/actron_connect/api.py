@@ -9,7 +9,7 @@ import logging
 import re
 import time
 from typing import Any, Dict, List, Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import aiohttp
 
@@ -35,13 +35,44 @@ class ActronConnectionError(Exception):
     """Raised when connecting to the Actron unit or cloud fails."""
 
 
+_SENSITIVE_KEYS = {
+    "useraccesstoken",
+    "apitoken",
+    "passphrase",
+    "password",
+    "authorization",
+    "psk",
+}
+
+
+def redact_sensitive(value: Any) -> Any:
+    """Return a copy of value with tokens and credentials redacted for safe logging."""
+    if isinstance(value, dict):
+        return {
+            k: ("***REDACTED***" if str(k).lower() in _SENSITIVE_KEYS else redact_sensitive(v))
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [redact_sensitive(item) for item in value]
+    return value
+
+
 def normalize_host(host: Optional[str]) -> str:
-    """Normalize a user-provided hostname or IP address."""
+    """Normalize a user-provided hostname, IP, or pasted URL into host[:port]."""
     if not host:
         return ""
     cleaned = host.strip()
-    cleaned = re.sub(r"^https?://", "", cleaned, flags=re.IGNORECASE)
-    return cleaned.rstrip("/")
+    if not cleaned:
+        return ""
+    if re.match(r"^https?://", cleaned, flags=re.IGNORECASE):
+        parsed = urlsplit(cleaned)
+        cleaned = parsed.netloc
+    else:
+        cleaned = cleaned.split("/", 1)[0].split("?", 1)[0]
+    cleaned = cleaned.strip().rstrip("/")
+    if any(ch.isspace() for ch in cleaned):
+        return ""
+    return cleaned
 
 
 def parse_zone_names(raw: Any) -> List[str]:
@@ -356,7 +387,7 @@ class ActronApi:
             self.last_user = value
             self.user_access_token = value.get("userAccessToken")
         else:
-            _LOGGER.warning("Actron cloud login failed: %s", response)
+            _LOGGER.warning("Actron cloud login failed (status=%s): %s", status, redact_sensitive(response))
         return response
 
     async def test_cloud_connection(self) -> Dict[str, Any]:
@@ -394,7 +425,7 @@ class ActronApi:
         login_response = await self.login()
         token = (login_response.get("value") or {}).get("userAccessToken")
         if not token:
-            raise ActronAuthError(f"Unable to obtain userAccessToken: {login_response}")
+            raise ActronAuthError(f"Unable to obtain userAccessToken: {redact_sensitive(login_response)}")
         self.user_access_token = token
         return token
 

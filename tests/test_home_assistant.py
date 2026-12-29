@@ -14,6 +14,7 @@ from aiohttp.test_utils import TestServer
 from homeassistant import bootstrap, config_entries, loader
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.actron_connect.const import (
     CONF_CONNECTION_MODE,
@@ -159,6 +160,7 @@ class TestActronHomeAssistant(unittest.IsolatedAsyncioTestCase):
         climate = self.hass.states.get("climate.actron_connect_main")
         self.assertIsNotNone(climate)
         self.assertEqual(climate.state, "off")
+        self.assertEqual(climate.attributes["hvac_action"], "off")
         self.assertEqual(climate.attributes["control_mode"], "local")
         self.assertEqual(climate.attributes["zones_open"], 3)
         self.assertEqual(climate.attributes["zones_total"], 4)
@@ -187,6 +189,16 @@ class TestActronHomeAssistant(unittest.IsolatedAsyncioTestCase):
         climate = self.hass.states.get("climate.actron_connect_main")
         self.assertEqual(climate.state, "cool")
         self.assertEqual(climate.attributes["temperature"], 22.0)
+        self.assertEqual(climate.attributes["hvac_action"], "idle")
+
+        # Simulate compressor kicking into cooling (1) and refresh
+        self.state6["compressorActivity"] = 1
+        await self.hass.services.async_call(DOMAIN, "refresh", {}, blocking=True)
+        await self.hass.async_block_till_done()
+        self.assertEqual(
+            self.hass.states.get("climate.actron_connect_main").attributes["hvac_action"],
+            "cooling",
+        )
 
         # Test zone switch toggle
         await self.hass.services.async_call(
@@ -225,6 +237,29 @@ class TestActronHomeAssistant(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(opt_done["type"], FlowResultType.CREATE_ENTRY)
         await self.hass.async_block_till_done()
         self.assertIsNotNone(self.hass.states.get("switch.actron_connect_zone_5_garage"))
+
+        # Test lowering zone_count in options flow removes orphaned zone switches from entity_registry
+        opt_reduce = await self.hass.config_entries.options.async_init(entry.entry_id)
+        opt_reduced = await self.hass.config_entries.options.async_configure(
+            opt_reduce["flow_id"],
+            {
+                CONF_LOCAL_HOST: f"http://{self.host}/6.json",
+                CONF_SCAN_INTERVAL: 15,
+                CONF_ZONE_COUNT: 3,
+                CONF_ZONE_NAMES: "Living, Bedrooms, Kitchen",
+            },
+        )
+        self.assertEqual(opt_reduced["type"], FlowResultType.CREATE_ENTRY)
+        await self.hass.async_block_till_done()
+        ent_reg = er.async_get(self.hass)
+        reg_switches = [
+            e.entity_id
+            for e in er.async_entries_for_config_entry(ent_reg, entry.entry_id)
+            if e.domain == "switch"
+        ]
+        self.assertEqual(len(reg_switches), 3)
+        self.assertIsNone(self.hass.states.get("switch.actron_connect_zone_5_garage"))
+        self.assertIsNone(self.hass.states.get("switch.actron_connect_zone_4_study"))
 
         # Clean unload
         self.assertTrue(await self.hass.config_entries.async_unload(entry.entry_id))

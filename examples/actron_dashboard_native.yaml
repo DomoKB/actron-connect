@@ -43,10 +43,11 @@ views:
                 name: Cool 22°C
                 icon: mdi:snowflake
                 tap_action:
-                  action: call-service
-                  service: climate.set_temperature
-                  service_data:
+                  action: perform-action
+                  perform_action: climate.set_temperature
+                  target:
                     entity_id: climate.actron_connect_main
+                  data:
                     hvac_mode: cool
                     temperature: 22
 
@@ -54,10 +55,11 @@ views:
                 name: Heat 21°C
                 icon: mdi:fire
                 tap_action:
-                  action: call-service
-                  service: climate.set_temperature
-                  service_data:
+                  action: perform-action
+                  perform_action: climate.set_temperature
+                  target:
                     entity_id: climate.actron_connect_main
+                  data:
                     hvac_mode: heat
                     temperature: 21
 
@@ -65,33 +67,33 @@ views:
                 name: Refresh
                 icon: mdi:refresh
                 tap_action:
-                  action: call-service
-                  service: actron_connect.refresh
+                  action: perform-action
+                  perform_action: actron_connect.refresh
 
               - type: button
                 name: Timer 30m
                 icon: mdi:timer-outline
                 tap_action:
-                  action: call-service
-                  service: actron_connect.set_timer
-                  service_data:
+                  action: perform-action
+                  perform_action: actron_connect.set_timer
+                  data:
                     minutes: 30
 
               - type: button
                 name: Timer 60m
                 icon: mdi:timer-outline
                 tap_action:
-                  action: call-service
-                  service: actron_connect.set_timer
-                  service_data:
+                  action: perform-action
+                  perform_action: actron_connect.set_timer
+                  data:
                     minutes: 60
 
               - type: button
                 name: Cancel Timer
                 icon: mdi:timer-off-outline
                 tap_action:
-                  action: call-service
-                  service: actron_connect.cancel_timer
+                  action: perform-action
+                  perform_action: actron_connect.cancel_timer
                   confirmation:
                     text: Cancel current Actron timer?
 

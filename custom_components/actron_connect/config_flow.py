@@ -120,14 +120,19 @@ class ActronConnectConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_ZONE_COUNT: zone_count,
                     CONF_ZONE_NAMES: zone_names,
                 }
+                unique_id = str(info.get("block_id") or host)
                 if is_reconfigure:
+                    reconf_entry = self._get_reconfigure_entry()
+                    for existing in self._async_current_entries():
+                        if existing.entry_id != reconf_entry.entry_id and existing.unique_id == unique_id:
+                            return self.async_abort(reason="already_configured")
                     return self.async_update_reload_and_abort(
-                        self._get_reconfigure_entry(),
+                        reconf_entry,
                         title=name,
                         data=data,
                         options={},
                     )
-                await self.async_set_unique_id(str(info.get("block_id") or host))
+                await self.async_set_unique_id(unique_id)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(title=name, data=data)
 
@@ -214,14 +219,19 @@ class ActronConnectConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_NINJA_HOST: ninja_host,
                     CONF_SCAN_INTERVAL: scan_interval,
                 }
+                unique_id = str(info.get("block_id") or email)
                 if is_reconfigure:
+                    reconf_entry = self._get_reconfigure_entry()
+                    for existing in self._async_current_entries():
+                        if existing.entry_id != reconf_entry.entry_id and existing.unique_id == unique_id:
+                            return self.async_abort(reason="already_configured")
                     return self.async_update_reload_and_abort(
-                        self._get_reconfigure_entry(),
+                        reconf_entry,
                         title=name,
                         data=data,
                         options={},
                     )
-                await self.async_set_unique_id(str(info.get("block_id") or email))
+                await self.async_set_unique_id(unique_id)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(title=name, data=data)
 

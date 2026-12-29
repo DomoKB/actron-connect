@@ -61,8 +61,8 @@ class ActronDataUpdateCoordinator(DataUpdateCoordinator[Dict[str, Any]]):
             self._followup_handle = None
 
     async def async_refresh_after_write(self) -> None:
-        """Refresh immediately after a write and schedule a confirmation poll in local mode."""
-        await self.async_request_refresh()
+        """Refresh immediately after a write (bypassing debouncer) and schedule a confirmation poll in local mode."""
+        await self.async_refresh()
         if not self.api.is_local:
             return
         self.cancel_followup_refresh()

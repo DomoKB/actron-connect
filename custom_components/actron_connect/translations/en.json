@@ -40,7 +40,7 @@
       }
     },
     "error": {
-      "cannot_connect": "Could not connect to the Actron Connect module. Verify the IP address and that http://<ip>/6.json is reachable from Home Assistant.",
+      "cannot_connect": "Could not connect to the Actron Connect module. Verify the IP address and ensure the module /6.json endpoint is reachable from Home Assistant.",
       "invalid_auth": "Authentication failed. Check your Actron Connect email and password.",
       "unknown": "Unexpected error while verifying Actron Connect."
     },

@@ -1,6 +1,9 @@
 {
   "domain": "actron_connect",
   "name": "Actron Connect",
+  "categories": [
+    "climate"
+  ],
   "codeowners": [
     "@DomoKB"
   ],

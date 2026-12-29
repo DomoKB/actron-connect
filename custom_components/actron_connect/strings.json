@@ -1,0 +1,78 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Actron Connect",
+        "description": "Choose how Home Assistant should communicate with your ActronAir system. Local LAN connects directly to the ActronConnect Wi-Fi module with no cloud account required.",
+        "data": {
+          "connection_mode": "Connection method"
+        }
+      },
+      "local": {
+        "title": "Local LAN Setup",
+        "description": "Enter the local IP address or hostname of your ActronConnect Wi-Fi module (pin it with a DHCP reservation in your router). Leave Zone names blank to use Zone 1..N.",
+        "data": {
+          "local_host": "Actron Connect IP address or hostname",
+          "name": "Device name",
+          "scan_interval": "Poll interval (seconds)",
+          "zone_count": "Number of zones",
+          "zone_names": "Zone names (comma-separated, optional)"
+        }
+      },
+      "cloud": {
+        "title": "Legacy Actron Cloud Setup",
+        "description": "Sign in with your legacy ActronConnect account credentials.",
+        "data": {
+          "email": "Email",
+          "password": "Password",
+          "name": "Device name",
+          "scan_interval": "Poll interval (seconds)",
+          "base_url": "API base URL",
+          "ninja_host": "Ninja API host"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Actron Connect",
+        "description": "Switch between Local LAN and Cloud control or update your connection details.",
+        "data": {
+          "connection_mode": "Connection method"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the Actron Connect module. Verify the IP address and that http://<ip>/6.json is reachable from Home Assistant.",
+      "invalid_auth": "Authentication failed. Check your Actron Connect email and password.",
+      "unknown": "Unexpected error while verifying Actron Connect."
+    },
+    "abort": {
+      "already_configured": "This Actron Connect unit is already configured.",
+      "reconfigure_successful": "Actron Connect configuration updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Actron Connect Options",
+        "description": "Update polling interval, module IP address, or zone configuration.",
+        "data": {
+          "local_host": "Actron Connect IP address or hostname",
+          "scan_interval": "Poll interval (seconds)",
+          "zone_count": "Number of zones",
+          "zone_names": "Zone names (comma-separated, optional)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the Actron Connect module at that IP address.",
+      "unknown": "Unexpected error while testing connection."
+    }
+  },
+  "selector": {
+    "connection_mode": {
+      "options": {
+        "local": "Local LAN (Recommended — no cloud required)",
+        "cloud": "Legacy Actron Cloud"
+      }
+    }
+  }
+}

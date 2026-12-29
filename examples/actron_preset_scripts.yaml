@@ -1,0 +1,26 @@
+# Optional reusable preset scripts for automations and voice assistants.
+# Merge into your scripts.yaml (or a package file) and adjust entity_id if needed.
+
+actron_cool_22:
+  alias: "Actron: Turn On Cool 22°C"
+  icon: mdi:snowflake
+  mode: single
+  sequence:
+    - action: climate.set_temperature
+      target:
+        entity_id: climate.actron_connect_main
+      data:
+        hvac_mode: cool
+        temperature: 22
+
+actron_heat_21:
+  alias: "Actron: Turn On Heat 21°C"
+  icon: mdi:fire
+  mode: single
+  sequence:
+    - action: climate.set_temperature
+      target:
+        entity_id: climate.actron_connect_main
+      data:
+        hvac_mode: heat
+        temperature: 21

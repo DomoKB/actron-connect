@@ -1,0 +1,40 @@
+name: Validate
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  hacs:
+    name: HACS validation
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+
+  hassfest:
+    name: Hassfest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: home-assistant/actions/hassfest@master
+
+  tests:
+    name: Tests on Home Assistant ${{ matrix.core }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        core: ["2026.10.2", "2026.11.3"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14.6"
+      - name: Install Home Assistant
+        env:
+          CORE_VERSION: ${{ matrix.core }}
+        run: python -m pip install "homeassistant==${CORE_VERSION}"
+      - run: python -B -m unittest discover -s tests -v

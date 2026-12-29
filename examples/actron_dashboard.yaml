@@ -1,0 +1,496 @@
+# Polished Actron Aircon Dashboard (Auto-Detecting Zones)
+#
+# Required HACS frontend cards:
+#   - Mushroom (custom:mushroom-template-card, custom:mushroom-chips-card)
+#   - Auto-Entities (custom:auto-entities)  -> automatically detects all your zones & names!
+#   - Button Card (custom:button-card)
+#   - ApexCharts Card (custom:apexcharts-card)
+#   - Card Mod (card_mod)
+#
+# Default entity IDs match UI Config Flow with default name "Actron Connect":
+#   climate.actron_connect_main
+#   sensor.actron_connect_room_temperature
+#   sensor.actron_connect_compressor_activity
+#   sensor.actron_connect_timer_minutes
+#   switch.actron_connect_zone_* (auto-discovered — no manual zone edits needed!)
+#
+# If you used a custom device name or legacy YAML setup (e.g. climate.main),
+# replace the 4 base entity IDs below; zones still auto-detect automatically.
+
+views:
+  - title: Actron Aircon
+    path: home
+    icon: mdi:air-conditioner
+    type: sections
+    max_columns: 3
+    cards: []
+    sections:
+      - type: grid
+        column_span: 3
+        cards:
+          - type: custom:mushroom-template-card
+            entity: climate.actron_connect_main
+            multiline_secondary: true
+            grid_options:
+              columns: 36
+              rows: auto
+            primary: >-
+              {% set cl = integration_entities('actron_connect') | select('match', '^climate\.') | first | default('climate.actron_connect_main') %}
+              {% set mode = states(cl) %}
+              {% set tgt = state_attr(cl, 'temperature') %}
+              {% if mode == 'cool' %}Actron Aircon · Cooling to {{ tgt }}°C
+              {% elif mode == 'heat' %}Actron Aircon · Heating to {{ tgt }}°C
+              {% elif mode == 'auto' %}Actron Aircon · Auto {{ tgt }}°C
+              {% elif mode == 'fan_only' %}Actron Aircon · Fan Only
+              {% else %}Actron Aircon · Off{% endif %}
+            secondary: >-
+              {% set ents = integration_entities('actron_connect') %}
+              {% set cl = ents | select('match', '^climate\.') | first | default('climate.actron_connect_main') %}
+              {% set zones = ents | select('match', '^switch\.') | reject('is_state', 'unavailable') | reject('is_state', 'unknown') | list %}
+              {% set open_z = zones | select('is_state', 'on') | list | count %}
+              {% set room = ents | select('match', '^sensor\..*room_temperature$') | first | default('sensor.actron_connect_room_temperature') %}
+              {% set comp = ents | select('match', '^sensor\..*compressor_activity$') | first | default('sensor.actron_connect_compressor_activity') %}
+              {% set tmr = ents | select('match', '^sensor\..*timer_minutes$') | first | default('sensor.actron_connect_timer_minutes') %}
+              {% set tm = states(tmr) | int(0) %}
+              {% set will_on = state_attr(tmr, 'will_turn_on') %}
+              Room: {{ states(room) | float(0) | round(1) }}°C  ·  Compressor: {{ states(comp) | capitalize }}  ·  Fan: {{ (state_attr(cl, 'fan_mode') or 'auto') | capitalize }}  ·  Zones Open: {{ open_z }}/{{ zones | count }}  ·  Timer: {% if tm > 0 %}{{ 'Starts' if will_on else 'Stops' }} in {{ tm }}m{% else %}Off{% endif %}
+            icon: >-
+              {% set cl = integration_entities('actron_connect') | select('match', '^climate\.') | first | default('climate.actron_connect_main') %}
+              {% set mode = states(cl) %}
+              {% if mode == 'cool' %}mdi:snowflake
+              {% elif mode == 'heat' %}mdi:fire
+              {% elif mode == 'auto' %}mdi:autorenew
+              {% elif mode == 'fan_only' %}mdi:fan
+              {% else %}mdi:air-conditioner{% endif %}
+            icon_color: >-
+              {% set cl = integration_entities('actron_connect') | select('match', '^climate\.') | first | default('climate.actron_connect_main') %}
+              {% set mode = states(cl) %}
+              {% if mode == 'cool' %}blue
+              {% elif mode == 'heat' %}deep-orange
+              {% elif mode == 'auto' %}green
+              {% elif mode == 'fan_only' %}cyan
+              {% else %}grey{% endif %}
+            tap_action:
+              action: more-info
+            card_mod:
+              style: |
+                ha-card {
+                  {% set cl = integration_entities('actron_connect') | select('match', '^climate\.') | first | default('climate.actron_connect_main') %}
+                  {% set mode = states(cl) %}
+                  {% if mode == 'cool' %}
+                  border: 1px solid rgba(56, 189, 248, 0.5) !important;
+                  background: linear-gradient(135deg, rgba(56, 189, 248, 0.16) 0%, var(--ha-card-background, var(--card-background-color)) 58%) !important;
+                  {% elif mode == 'heat' %}
+                  border: 1px solid rgba(249, 115, 22, 0.5) !important;
+                  background: linear-gradient(135deg, rgba(249, 115, 22, 0.16) 0%, var(--ha-card-background, var(--card-background-color)) 58%) !important;
+                  {% elif mode == 'auto' %}
+                  border: 1px solid rgba(16, 185, 129, 0.45) !important;
+                  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, var(--ha-card-background, var(--card-background-color)) 58%) !important;
+                  {% else %}
+                  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+                  background: linear-gradient(135deg, rgba(148, 163, 184, 0.1) 0%, var(--ha-card-background, var(--card-background-color)) 58%) !important;
+                  {% endif %}
+                  border-radius: 16px !important;
+                  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.16) !important;
+                  --card-primary-font-size: 17px;
+                  --card-secondary-font-size: 12.5px;
+                }
+
+          - type: custom:mushroom-chips-card
+            alignment: start
+            grid_options:
+              columns: 36
+              rows: auto
+            chips:
+              - type: template
+                entity: sensor.actron_connect_room_temperature
+                icon: mdi:thermometer
+                icon_color: >-
+                  {% set room = integration_entities('actron_connect') | select('match', '^sensor\..*room_temperature$') | first | default('sensor.actron_connect_room_temperature') %}
+                  {% set t = states(room) | float(0) %}
+                  {{ 'red' if t >= 28 else 'amber' if t >= 25 else 'green' if t >= 19 else 'blue' }}
+                content: >-
+                  {% set room = integration_entities('actron_connect') | select('match', '^sensor\..*room_temperature$') | first | default('sensor.actron_connect_room_temperature') %}
+                  Room {{ states(room) | float(0) | round(1) }}°C
+                tap_action:
+                  action: more-info
+
+              - type: template
+                entity: sensor.actron_connect_compressor_activity
+                icon: mdi:hvac
+                icon_color: >-
+                  {% set comp = integration_entities('actron_connect') | select('match', '^sensor\..*compressor_activity$') | first | default('sensor.actron_connect_compressor_activity') %}
+                  {{ 'blue' if is_state(comp, 'cooling') else 'deep-orange' if is_state(comp, 'heating') else 'grey' }}
+                content: >-
+                  {% set comp = integration_entities('actron_connect') | select('match', '^sensor\..*compressor_activity$') | first | default('sensor.actron_connect_compressor_activity') %}
+                  Compressor: {{ states(comp) | capitalize }}
+                tap_action:
+                  action: more-info
+
+              - type: template
+                entity: sensor.actron_connect_timer_minutes
+                icon: mdi:timer-outline
+                icon_color: >-
+                  {% set tmr = integration_entities('actron_connect') | select('match', '^sensor\..*timer_minutes$') | first | default('sensor.actron_connect_timer_minutes') %}
+                  {{ 'amber' if states(tmr) | int(0) > 0 else 'grey' }}
+                content: >-
+                  {% set tmr = integration_entities('actron_connect') | select('match', '^sensor\..*timer_minutes$') | first | default('sensor.actron_connect_timer_minutes') %}
+                  {% set tm = states(tmr) | int(0) %}
+                  {% set will_on = state_attr(tmr, 'will_turn_on') %}
+                  {% if tm > 0 %}{{ 'Starts' if will_on else 'Stops' }} in {{ tm }}m{% else %}Timer Off{% endif %}
+                tap_action:
+                  action: more-info
+
+              - type: template
+                entity: climate.actron_connect_main
+                icon: >-
+                  {% set cl = integration_entities('actron_connect') | select('match', '^climate\.') | first | default('climate.actron_connect_main') %}
+                  {{ 'mdi:lan-connect' if state_attr(cl, 'control_mode') == 'local' else 'mdi:cloud-refresh-outline' }}
+                icon_color: >-
+                  {% set cl = integration_entities('actron_connect') | select('match', '^climate\.') | first | default('climate.actron_connect_main') %}
+                  {{ 'green' if state_attr(cl, 'control_mode') == 'local' else 'teal' }}
+                content: >-
+                  {% set cl = integration_entities('actron_connect') | select('match', '^climate\.') | first | default('climate.actron_connect_main') %}
+                  {{ 'Local · Refresh' if state_attr(cl, 'control_mode') == 'local' else 'Sync Cloud' }}
+                tap_action:
+                  action: perform-action
+                  perform_action: actron_connect.refresh
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Main Thermostat
+            heading_style: title
+            icon: mdi:thermostat
+
+          - type: thermostat
+            entity: climate.actron_connect_main
+            name: Actron Main
+            grid_options:
+              columns: 12
+              rows: auto
+            features:
+              - type: climate-hvac-modes
+                style: icons
+              - type: climate-fan-modes
+                style: icons
+
+          - type: custom:mushroom-template-card
+            multiline_secondary: true
+            primary: Mode icons power AC on & switch mode
+            secondary: Power icon turns AC off · Dial sets target temp only
+            icon: mdi:information-outline
+            icon_color: blue
+            grid_options:
+              columns: 12
+              rows: auto
+            tap_action:
+              action: none
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Airflow Zones
+            heading_style: title
+            icon: mdi:air-filter
+
+          - type: custom:auto-entities
+            grid_options:
+              columns: 12
+              rows: auto
+            card:
+              type: grid
+              columns: 2
+              square: false
+            card_param: cards
+            filter:
+              include:
+                - integration: actron_connect
+                  domain: switch
+                  options:
+                    type: custom:mushroom-template-card
+                    entity: this.entity_id
+                    primary: "{{ state_attr(entity, 'zone_name') or state_attr(entity, 'friendly_name') }}"
+                    secondary: "Zone {{ state_attr(entity, 'zone_number') or '' }} · {{ 'Open' if is_state(entity, 'on') else 'Closed' }}"
+                    icon: mdi:air-vent
+                    icon_color: >-
+                      {% set cl = integration_entities('actron_connect') | select('match', '^climate\.') | first %}
+                      {% if is_state(entity, 'off') %}grey
+                      {% elif cl and is_state(cl, 'cool') %}blue
+                      {% elif cl and is_state(cl, 'heat') %}deep-orange
+                      {% else %}green{% endif %}
+                    tap_action:
+                      action: toggle
+              exclude:
+                - state: unavailable
+                - state: unknown
+            sort:
+              method: attribute
+              attribute: zone_number
+              numeric: true
+
+          - type: heading
+            heading: One-Tap Presets & Timers
+            heading_style: title
+            icon: mdi:lightning-bolt-outline
+
+          - type: grid
+            columns: 3
+            square: false
+            grid_options:
+              columns: 12
+              rows: auto
+            cards:
+              - type: custom:button-card
+                name: Cool 22°C
+                label: Turn On · Cool
+                show_label: true
+                icon: mdi:snowflake
+                tap_action:
+                  action: call-service
+                  service: climate.set_temperature
+                  service_data:
+                    entity_id: climate.actron_connect_main
+                    hvac_mode: cool
+                    temperature: 22
+                styles:
+                  card:
+                    - padding: 11px 6px
+                    - border-radius: 14px
+                    - border: 1px solid rgba(56, 189, 248, 0.4)
+                    - background: rgba(56, 189, 248, 0.1)
+                  icon:
+                    - color: "#38bdf8"
+                    - width: 22px
+                  name:
+                    - font-size: 12px
+                    - font-weight: 600
+                    - margin-top: 4px
+                  label:
+                    - font-size: 10px
+                    - opacity: 0.78
+
+              - type: custom:button-card
+                name: Heat 21°C
+                label: Turn On · Heat
+                show_label: true
+                icon: mdi:fire
+                tap_action:
+                  action: call-service
+                  service: climate.set_temperature
+                  service_data:
+                    entity_id: climate.actron_connect_main
+                    hvac_mode: heat
+                    temperature: 21
+                styles:
+                  card:
+                    - padding: 11px 6px
+                    - border-radius: 14px
+                    - border: 1px solid rgba(249, 115, 22, 0.4)
+                    - background: rgba(249, 115, 22, 0.1)
+                  icon:
+                    - color: "#f97316"
+                    - width: 22px
+                  name:
+                    - font-size: 12px
+                    - font-weight: 600
+                    - margin-top: 4px
+                  label:
+                    - font-size: 10px
+                    - opacity: 0.78
+
+              - type: custom:button-card
+                name: Fan Med
+                label: Speed Only
+                show_label: true
+                icon: mdi:fan-speed-2
+                tap_action:
+                  action: call-service
+                  service: climate.set_fan_mode
+                  service_data:
+                    entity_id: climate.actron_connect_main
+                    fan_mode: medium
+                styles:
+                  card:
+                    - padding: 11px 6px
+                    - border-radius: 14px
+                    - border: 1px solid rgba(16, 185, 129, 0.4)
+                    - background: rgba(16, 185, 129, 0.1)
+                  icon:
+                    - color: "#10b981"
+                    - width: 22px
+                  name:
+                    - font-size: 12px
+                    - font-weight: 600
+                    - margin-top: 4px
+                  label:
+                    - font-size: 10px
+                    - opacity: 0.78
+
+              - type: custom:button-card
+                entity: climate.actron_connect_main
+                name: "[[[ return entity?.state === 'off' ? 'Start in 30m' : 'Stop in 30m'; ]]]"
+                label: "[[[ return entity?.state === 'off' ? 'Turn AC On' : 'Turn AC Off'; ]]]"
+                show_label: true
+                show_state: false
+                icon: mdi:timer-outline
+                tap_action:
+                  action: call-service
+                  service: actron_connect.set_timer
+                  service_data:
+                    minutes: 30
+                styles:
+                  card:
+                    - padding: 11px 6px
+                    - border-radius: 14px
+                    - border: 1px solid rgba(245, 158, 11, 0.4)
+                    - background: rgba(245, 158, 11, 0.1)
+                  icon:
+                    - color: "#f59e0b"
+                    - width: 22px
+                  name:
+                    - font-size: 12px
+                    - font-weight: 600
+                    - margin-top: 4px
+                  label:
+                    - font-size: 10px
+                    - opacity: 0.78
+
+              - type: custom:button-card
+                entity: climate.actron_connect_main
+                name: "[[[ return entity?.state === 'off' ? 'Start in 60m' : 'Stop in 60m'; ]]]"
+                label: "[[[ return entity?.state === 'off' ? 'Turn AC On' : 'Turn AC Off'; ]]]"
+                show_label: true
+                show_state: false
+                icon: mdi:timer-outline
+                tap_action:
+                  action: call-service
+                  service: actron_connect.set_timer
+                  service_data:
+                    minutes: 60
+                styles:
+                  card:
+                    - padding: 11px 6px
+                    - border-radius: 14px
+                    - border: 1px solid rgba(245, 158, 11, 0.4)
+                    - background: rgba(245, 158, 11, 0.1)
+                  icon:
+                    - color: "#f59e0b"
+                    - width: 22px
+                  name:
+                    - font-size: 12px
+                    - font-weight: 600
+                    - margin-top: 4px
+                  label:
+                    - font-size: 10px
+                    - opacity: 0.78
+
+              - type: custom:button-card
+                entity: sensor.actron_connect_timer_minutes
+                name: Cancel Timer
+                label: "[[[ const m = parseInt(entity?.state || 0); return m > 0 ? m + 'm Active' : 'No Timer'; ]]]"
+                show_label: true
+                show_state: false
+                icon: mdi:timer-off-outline
+                tap_action:
+                  action: call-service
+                  service: actron_connect.cancel_timer
+                  confirmation:
+                    text: Cancel the current Actron timer?
+                styles:
+                  card:
+                    - padding: 11px 6px
+                    - border-radius: 14px
+                    - border: "[[[ return parseInt(entity?.state || 0) > 0 ? '1px solid rgba(239, 68, 68, 0.5)' : '1px solid rgba(148, 163, 184, 0.3)'; ]]]"
+                    - background: "[[[ return parseInt(entity?.state || 0) > 0 ? 'rgba(239, 68, 68, 0.12)' : 'rgba(148, 163, 184, 0.07)'; ]]]"
+                  icon:
+                    - color: "[[[ return parseInt(entity?.state || 0) > 0 ? '#ef4444' : '#94a3b8'; ]]]"
+                    - width: 22px
+                  name:
+                    - font-size: 12px
+                    - font-weight: 600
+                    - margin-top: 4px
+                  label:
+                    - font-size: 10px
+                    - opacity: 0.78
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Room Climate (24h)
+            heading_style: title
+            icon: mdi:chart-areaspline
+
+          - type: custom:apexcharts-card
+            graph_span: 24h
+            grid_options:
+              columns: 12
+              rows: auto
+            header:
+              show: false
+            all_series_config:
+              curve: smooth
+            apex_config:
+              chart:
+                height: 230
+              fill:
+                type:
+                  - gradient
+                  - solid
+                gradient:
+                  shadeIntensity: 1
+                  opacityFrom: 0.36
+                  opacityTo: 0.02
+                  stops:
+                    - 0
+                    - 95
+                    - 100
+              legend:
+                show: true
+                position: top
+                fontSize: 11px
+                itemMargin:
+                  horizontal: 10
+              grid:
+                borderColor: rgba(128, 128, 128, 0.16)
+              tooltip:
+                x:
+                  format: dd MMM HH:mm
+            yaxis:
+              - id: temp
+                decimals: 1
+                apex_config:
+                  title:
+                    text: °C
+            series:
+              - entity: sensor.actron_connect_room_temperature
+                name: Room Temp
+                type: area
+                yaxis_id: temp
+                color: "#38bdf8"
+                stroke_width: 2.5
+                opacity: 0.25
+                extend_to: now
+                group_by:
+                  func: avg
+                  duration: 10m
+              - entity: climate.actron_connect_main
+                attribute: temperature
+                name: Target
+                unit: °C
+                type: line
+                yaxis_id: temp
+                color: "#f59e0b"
+                stroke_width: 2
+                stroke_dash: 4
+                extend_to: now
+
+          - type: history-graph
+            title: Compressor Activity (24h)
+            hours_to_show: 24
+            grid_options:
+              columns: 12
+              rows: auto
+            entities:
+              - entity: sensor.actron_connect_compressor_activity
+                name: Compressor

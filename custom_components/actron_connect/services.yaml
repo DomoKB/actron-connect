@@ -1,0 +1,163 @@
+refresh:
+  name: Refresh
+  description: Force an immediate data refresh from the Actron Connect unit (local LAN or cloud).
+  fields:
+    entry_id:
+      required: false
+      description: Optional config entry ID when multiple Actron Connect units are configured.
+      selector:
+        text:
+
+set_timer:
+  name: Set Timer
+  description: Set the AC start/stop timer in minutes.
+  fields:
+    minutes:
+      required: true
+      example: 30
+      selector:
+        number:
+          min: 1
+          max: 1440
+          step: 1
+    entry_id:
+      required: false
+      description: Optional config entry ID when multiple Actron Connect units are configured.
+      selector:
+        text:
+
+cancel_timer:
+  name: Cancel Timer
+  description: Cancel the active AC timer.
+  fields:
+    entry_id:
+      required: false
+      description: Optional config entry ID when multiple Actron Connect units are configured.
+      selector:
+        text:
+
+rename_zone:
+  name: Rename Zone
+  description: Rename a zone (in-memory in local mode; updates account profile in cloud mode).
+  fields:
+    zone_index:
+      required: true
+      example: 0
+      selector:
+        number:
+          min: 0
+          max: 7
+          step: 1
+    name:
+      required: true
+      example: Living
+      selector:
+        text:
+    entry_id:
+      required: false
+      description: Optional config entry ID when multiple Actron Connect units are configured.
+      selector:
+        text:
+
+set_zone_count:
+  name: Set Zone Count
+  description: Update active zone count (in-memory in local mode; updates account profile in cloud mode).
+  fields:
+    zone_count:
+      required: true
+      example: 4
+      selector:
+        number:
+          min: 1
+          max: 8
+          step: 1
+    entry_id:
+      required: false
+      description: Optional config entry ID when multiple Actron Connect units are configured.
+      selector:
+        text:
+
+raw_emit:
+  name: Raw Emit
+  description: Send a raw DA payload to a local endpoint DID (4 or 5) or Ninja cloud device GUID.
+  fields:
+    guid:
+      required: true
+      example: "4"
+      selector:
+        text:
+    data:
+      required: true
+      example: '{"amOn":true,"tempTarget":23,"fanSpeed":1,"mode":2}'
+      selector:
+        object:
+    entry_id:
+      required: false
+      description: Optional config entry ID when multiple Actron Connect units are configured.
+      selector:
+        text:
+
+adhoc_identify:
+  name: Adhoc Identify
+  description: Fetch identify.json from a local Actron Connect Wi-Fi module.
+  fields:
+    host:
+      required: false
+      example: 192.168.1.50
+      selector:
+        text:
+    entry_id:
+      required: false
+      selector:
+        text:
+
+adhoc_scan_wifi:
+  name: Adhoc Scan Wi-Fi
+  description: Trigger a Wi-Fi scan on a local Actron Connect Wi-Fi module.
+  fields:
+    host:
+      required: false
+      example: 192.168.1.50
+      selector:
+        text:
+    entry_id:
+      required: false
+      selector:
+        text:
+
+adhoc_configure_wifi:
+  name: Adhoc Configure Wi-Fi
+  description: Configure Actron Connect Wi-Fi settings via the local /2.json setup flow.
+  fields:
+    ssid:
+      required: true
+      example: MyHomeWifi
+      selector:
+        text:
+    passphrase:
+      required: false
+      example: my-wifi-password
+      selector:
+        text:
+    proxy_ip:
+      required: false
+      example: 0.0.0.0
+      selector:
+        text:
+    proxy_port:
+      required: false
+      example: 8080
+      selector:
+        number:
+          min: 0
+          max: 65535
+          step: 1
+    host:
+      required: false
+      example: 192.168.1.115
+      selector:
+        text:
+    entry_id:
+      required: false
+      selector:
+        text:

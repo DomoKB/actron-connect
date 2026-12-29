@@ -1,0 +1,140 @@
+# Zero-Dependency Native Home Assistant Dashboard for Actron Connect
+#
+# Requires NO custom HACS frontend cards.
+# Uses built-in Home Assistant cards (thermostat, entity-filter, button, history-graph).
+# Replace zone entities if you customized zone names during setup, or use
+# examples/actron_dashboard.yaml with custom:auto-entities for automatic zone discovery.
+
+views:
+  - title: Actron Aircon
+    path: home
+    icon: mdi:air-conditioner
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Main Thermostat
+            heading_style: title
+            icon: mdi:thermostat
+
+          - type: thermostat
+            entity: climate.actron_connect_main
+            name: Actron Main
+            features:
+              - type: climate-hvac-modes
+                style: icons
+              - type: climate-fan-modes
+                style: icons
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Quick Presets & Timers
+            heading_style: title
+            icon: mdi:lightning-bolt-outline
+
+          - type: grid
+            columns: 3
+            square: false
+            cards:
+              - type: button
+                name: Cool 22°C
+                icon: mdi:snowflake
+                tap_action:
+                  action: call-service
+                  service: climate.set_temperature
+                  service_data:
+                    entity_id: climate.actron_connect_main
+                    hvac_mode: cool
+                    temperature: 22
+
+              - type: button
+                name: Heat 21°C
+                icon: mdi:fire
+                tap_action:
+                  action: call-service
+                  service: climate.set_temperature
+                  service_data:
+                    entity_id: climate.actron_connect_main
+                    hvac_mode: heat
+                    temperature: 21
+
+              - type: button
+                name: Refresh
+                icon: mdi:refresh
+                tap_action:
+                  action: call-service
+                  service: actron_connect.refresh
+
+              - type: button
+                name: Timer 30m
+                icon: mdi:timer-outline
+                tap_action:
+                  action: call-service
+                  service: actron_connect.set_timer
+                  service_data:
+                    minutes: 30
+
+              - type: button
+                name: Timer 60m
+                icon: mdi:timer-outline
+                tap_action:
+                  action: call-service
+                  service: actron_connect.set_timer
+                  service_data:
+                    minutes: 60
+
+              - type: button
+                name: Cancel Timer
+                icon: mdi:timer-off-outline
+                tap_action:
+                  action: call-service
+                  service: actron_connect.cancel_timer
+                  confirmation:
+                    text: Cancel current Actron timer?
+
+          - type: entity-filter
+            card:
+              type: entities
+              title: Airflow Zones
+              show_header_toggle: false
+            state_filter:
+              - "on"
+              - "off"
+            entities:
+              - switch.actron_connect_zone_1
+              - switch.actron_connect_zone_2
+              - switch.actron_connect_zone_3
+              - switch.actron_connect_zone_4
+              - switch.actron_connect_zone_5
+              - switch.actron_connect_zone_6
+              - switch.actron_connect_zone_7
+              - switch.actron_connect_zone_8
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Telemetry (24h)
+            heading_style: title
+            icon: mdi:chart-line
+
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: sensor.actron_connect_room_temperature
+                name: Room Temperature
+              - entity: sensor.actron_connect_compressor_activity
+                name: Compressor Activity
+              - entity: sensor.actron_connect_timer_minutes
+                name: Timer Minutes
+
+          - type: history-graph
+            title: Room Temperature & Compressor (24h)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.actron_connect_room_temperature
+                name: Room Temp
+              - entity: sensor.actron_connect_compressor_activity
+                name: Compressor
